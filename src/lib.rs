@@ -157,9 +157,9 @@ mod tests {
 
     #[test]
     fn null_create_ptr_maps_to_create_failed() {
-        let err = NativeVsync::from_create_ptr(core::ptr::null_mut()).unwrap_err();
+        let result = NativeVsync::from_create_ptr(core::ptr::null_mut());
         assert!(
-            matches!(err, NativeVsyncError::CreateFailed),
+            matches!(result, Err(NativeVsyncError::CreateFailed)),
             "CreateFailed must be reachable when create returns null"
         );
     }
