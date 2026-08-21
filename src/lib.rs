@@ -33,6 +33,17 @@ impl NativeVsync {
         // SAFETY: OH_NativeVSync_Create will not attempt to modify the string.
         // The official example also shows usage of a name without a trailing `\0`
         let raw = unsafe { OH_NativeVSync_Create(name.as_ptr().cast(), name_len) };
+        Self::from_create_ptr(raw)
+    }
+
+    /// Map an `OH_NativeVSync_Create` pointer to `Self`.
+    ///
+    /// Official samples treat a null handle as failure (`if (!mVsync)`). A null
+    /// result is therefore `CreateFailed` rather than a wrapper around null.
+    fn from_create_ptr(raw: *mut OH_NativeVSync) -> Result<Self, NativeVsyncError> {
+        if raw.is_null() {
+            return Err(NativeVsyncError::CreateFailed);
+        }
         Ok(NativeVsync { raw })
     }
 
@@ -130,8 +141,35 @@ impl NativeVsync {
 
 impl Drop for NativeVsync {
     fn drop(&mut self) {
+        if self.raw.is_null() {
+            return;
+        }
         // SAFETY: We never leaked the pointer, so we are sure we still own the
-        // nativeVsync object and can destroy it.
+        // nativeVsync object and can destroy it. Null is skipped above so a
+        // failed create cannot reach Destroy.
         unsafe { OH_NativeVSync_Destroy(self.raw) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn null_create_ptr_maps_to_create_failed() {
+        let result = NativeVsync::from_create_ptr(core::ptr::null_mut());
+        assert!(
+            matches!(result, Err(NativeVsyncError::CreateFailed)),
+            "CreateFailed must be reachable when create returns null"
+        );
+    }
+
+    #[test]
+    fn drop_skips_destroy_when_raw_is_null() {
+        // A null wrapper must not call OH_NativeVSync_Destroy.
+        let vsync = NativeVsync {
+            raw: core::ptr::null_mut(),
+        };
+        drop(vsync);
     }
 }
